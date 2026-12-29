@@ -160,7 +160,6 @@ class Main extends Sprite
 		Options.load();
 		#if mobile
 		Framerate.debugMode = 0;
-		Options.devMode = false;
 		#end
 		funkin.backend.system.modules.AntiCrash.init();
 		funkin.backend.utils.ScreenUtil.init();
@@ -178,6 +177,7 @@ class Main extends Sprite
 		funkin.mobile.ui.TouchPointerPlugin.initialize();
 		funkin.mobile.input.ExternalInput.init();
 		funkin.mobile.input.PCInput.init();
+		funkin.mobile.ui.EditorControls.init();
 		funkin.mobile.system.Haptics.init();
 		#if MOD_SUPPORT
 		funkin.mobile.ui.ModsMenuButton.init();

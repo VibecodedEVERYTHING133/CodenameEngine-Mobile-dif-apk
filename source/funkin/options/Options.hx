@@ -51,7 +51,7 @@ class Options
 	public static var gameplayShaders:Bool = true;
 	public static var colorHealthBar:Bool = true;
 	public static var lowMemoryMode:Bool = false;
-	public static var devMode:Bool = false;
+	public static var devMode:Bool = #if mobile true #else false #end;
 	public static var splashesEnabled:Bool = true;
 	public static var legacyMemoryCounter:Bool = false;
 	public static var legacyModMenuNames:Bool = false;

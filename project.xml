@@ -86,11 +86,11 @@
 	<!-- _________________________ Application Settings _________________________ -->
 	<app
 		title="Friday Night Funkin' - Codename Engine"
-		file="CodenameEngine" packageName="com.yoshman29.codenameengine"
-		package="com.yoshman29.codenameengine"
+		file="CodenameEngine" packageName="com.yoshman29.codenameengine.dev"
+		package="com.yoshman29.codenameengine.dev"
 		version="1.1.0" company="Yoshman29"/>
 
-	<app title="FNF: Codename Engine" if="mobile"/>
+	<app title="FNF: CNE Dev" if="mobile"/>
 
 	<!--Switch Export with Unique ApplicationID and Icon-->
 	<set name="APP_ID" value="0x0100f6c013bbc000"/>
@@ -125,10 +125,14 @@
 	<section if="android">
 		<architecture exclude="armv7"/>
 		<config:android permission="android.permission.VIBRATE"/>
+		<!-- Lets the game folder live in shared storage instead of Android/data -->
+		<config:android permission="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+		<config:android permission="android.permission.READ_EXTERNAL_STORAGE"/>
+		<config:android permission="android.permission.WRITE_EXTERNAL_STORAGE"/>
 		<java path="source/funkin/mobile/android/java"/>
 		<config:android>
-			<application>
-				<provider android:name="funkin.provider.DataFolderProvider" android:authorities="com.yoshman29.codenameengine.docprovider" android:grantUriPermissions="true" android:exported="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+			<application android:requestLegacyExternalStorage="true">
+				<provider android:name="funkin.provider.DataFolderProvider" android:authorities="com.yoshman29.codenameengine.dev.docprovider" android:grantUriPermissions="true" android:exported="true" android:permission="android.permission.MANAGE_DOCUMENTS">
 					<intent-filter>
 						<action android:name="android.content.action.DOCUMENTS_PROVIDER"/>
 					</intent-filter>

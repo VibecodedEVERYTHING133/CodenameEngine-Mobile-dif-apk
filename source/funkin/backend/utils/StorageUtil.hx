@@ -19,6 +19,8 @@ class StorageUtil
 
 	public static final STORAGE_DATA:String = "Data";
 	public static final STORAGE_INTERNAL:String = "Internal";
+	public static final STORAGE_EXTERNAL:String = "External";
+	public static final EXTERNAL_FOLDER:String = "CodenameEngineDev";
 
 	public static final USER_FOLDERS:Array<String> = [MODS_FOLDER, ADDONS_FOLDER];
 
@@ -47,6 +49,12 @@ class StorageUtil
 	static function findStorageDirectory():String
 	{
 		#if android
+		var external = getExternalDirectory();
+		if (external != null)
+		{
+			activeStorageType = STORAGE_EXTERNAL;
+			return external;
+		}
 		return getDataDirectory();
 		#elseif (ios || switch)
 		return Path.addTrailingSlash(openfl.filesystem.File.applicationStorageDirectory.nativePath);
@@ -58,6 +66,17 @@ class StorageUtil
 	}
 
 	#if android
+	public static function getExternalDirectory():String
+	{
+		if (!AndroidStorage.hasAllFilesAccess())
+			return null;
+		var root = AndroidStorage.getSharedRoot();
+		if (root == null)
+			return null;
+		var path = Path.addTrailingSlash(root) + EXTERNAL_FOLDER + "/";
+		return isWritable(path) ? path : null;
+	}
+
 	public static function getDataDirectory():String
 	{
 		var path = AndroidStorage.isMounted() ? AndroidStorage.getPath(EXTERNAL) : null;
@@ -147,7 +166,7 @@ class StorageUtil
 		createDirectory(path + LOGS_FOLDER);
 		createDirectory(path + CRASH_FOLDER);
 		#if android
-		if (activeStorageType == STORAGE_DATA && !FileSystem.exists(path + NO_MEDIA_FILE))
+		if (activeStorageType != STORAGE_INTERNAL && !FileSystem.exists(path + NO_MEDIA_FILE))
 			AndroidStorage.createNoMedia(path);
 		#end
 		#end

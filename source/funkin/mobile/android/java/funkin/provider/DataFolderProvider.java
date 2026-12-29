@@ -49,7 +49,11 @@ public class DataFolderProvider extends DocumentsProvider
 	@Override
 	public boolean onCreate()
 	{
-		baseDir = getContext().getExternalFilesDir(null);
+		File shared = new File(android.os.Environment.getExternalStorageDirectory(), "CodenameEngineDev");
+		if (shared.isDirectory() && shared.canWrite())
+			baseDir = shared;
+		else
+			baseDir = getContext().getExternalFilesDir(null);
 		if (baseDir == null)
 			baseDir = getContext().getFilesDir();
 		if (baseDir == null)

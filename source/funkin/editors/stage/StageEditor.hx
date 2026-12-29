@@ -468,7 +468,7 @@ class StageEditor extends UIState {
 			//}
 
 			if (mouseMode == NONE && prevMode == NONE) {
-				if (FlxG.mouse.pressed) {
+				if (FlxG.mouse.pressed #if mobile && !FlxG.mouse.justPressed #end) {
 					var x = FlxG.mouse.deltaViewX;
 					var y = FlxG.mouse.deltaViewY;
 					movedTillRel.x += x; movedTillRel.y += y;

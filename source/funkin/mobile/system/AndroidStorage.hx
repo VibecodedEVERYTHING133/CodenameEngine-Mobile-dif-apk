@@ -10,6 +10,18 @@ class AndroidStorage
 	public static function getPath(location:StorageLocation, ?subfolder:String):String
 		return attempt(() -> Storage.getPath(location, subfolder), null);
 
+	public static function hasAllFilesAccess():Bool
+		return attempt(() -> Storage.hasAllFilesAccess, false);
+
+	public static function requestAllFilesAccess():Void
+		attempt(() -> { Storage.requestAccess(true); true; }, false);
+
+	public static function getSharedRoot():String
+		return attempt(() -> {
+			var path = androidmanager.os.Environment.getExternalStorageDirectory();
+			path != null && path.startsWith("/") ? path : null;
+		}, null);
+
 	public static function isMounted():Bool
 		return attempt(() -> Storage.available && Storage.writable, true);
 

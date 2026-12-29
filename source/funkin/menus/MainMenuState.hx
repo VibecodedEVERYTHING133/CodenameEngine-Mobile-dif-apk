@@ -30,7 +30,10 @@ class MainMenuState extends MusicBeatState
 
 	var devModeWarning:FunkinText;
 
-	public var canAccessDebugMenus:Bool = #if mobile false #else !Flags.DISABLE_EDITORS #end;
+	public var canAccessDebugMenus:Bool = !Flags.DISABLE_EDITORS;
+	#if mobile
+	var editorsButton:FunkinText;
+	#end
 
 	override function create()
 	{
@@ -107,6 +110,14 @@ class MainMenuState extends MusicBeatState
 		devModeWarning = new FunkinText(0, FlxG.height - 50, FlxG.width, "You have to enable DEVELOPER MODE in the miscellaneous settings!", 24);
 		devModeWarning.alignment = CENTER;
 		add(devModeWarning);
+		#if mobile
+		if (canAccessDebugMenus && Options.devMode) {
+			editorsButton = new FunkinText(0, 20, 0, "[ EDITORS ]", 40);
+			editorsButton.x = FlxG.width - editorsButton.width - 30 - funkin.backend.utils.ScreenUtil.safeRight;
+			editorsButton.scrollFactor.set();
+			add(editorsButton);
+		}
+		#end
 		devModeWarning.scrollFactor.set();
 		devModeWarning.alpha = 0;
 
@@ -171,7 +182,15 @@ class MainMenuState extends MusicBeatState
 			if (controls.ACCEPT)
 				selectItem();
 
-			if (menuItems != null && !selectedSomethin && !MobileButton.isBlocking() && !TouchUtil.overlaps(versionText)) {
+			#if mobile
+			if (editorsButton != null && TouchUtil.tappedOn(editorsButton)) {
+				persistentUpdate = false;
+				persistentDraw = true;
+				openSubState(new funkin.editors.EditorPicker());
+			}
+			#end
+
+			if (menuItems != null && !selectedSomethin && subState == null && !MobileButton.isBlocking() && !TouchUtil.overlaps(versionText) #if mobile && !(editorsButton != null && TouchUtil.overlaps(editorsButton)) #end) {
 				if (TouchUtil.justPressed) {
 					var pressed = TouchUtil.pickRow(menuItems.members, null, mobileItemSpacing / 2);
 					if (pressed >= 0 && pressed != curSelected) changeItem(pressed - curSelected);

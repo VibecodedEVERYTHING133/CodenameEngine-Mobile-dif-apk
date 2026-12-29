@@ -59,6 +59,10 @@ class CopyState extends FlxState
 
 	public static function getStartState():Class<FlxState>
 	{
+		#if android
+		if (StoragePermissionState.shouldShow())
+			return StoragePermissionState;
+		#end
 		return needsCopy() ? CopyState : MainState;
 	}
 
@@ -93,7 +97,8 @@ class CopyState extends FlxState
 
 	public static function hasLegacyAssets(?root:String):Bool
 	{
-		#if sys
+		// This build keeps "assets" on mobile: the editors save there when no mod is loaded
+		#if (sys && !mobile)
 		if (root == null)
 			root = StorageUtil.storageDirectory;
 		try
