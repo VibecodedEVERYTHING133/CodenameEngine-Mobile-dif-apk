@@ -1,0 +1,826 @@
+From 2e479053382c129f496cb2efffcd5649fddcb213 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 16:24:26 -0500
+Subject: [PATCH] Separate app ID, dev mode with editor touch controls,
+ external storage folder
+
+---
+ project.xml                                   |  14 +-
+ source/funkin/backend/system/Main.hx          |   2 +-
+ source/funkin/backend/utils/StorageUtil.hx    |  21 +-
+ source/funkin/editors/stage/StageEditor.hx    |   2 +-
+ source/funkin/game/PlayState.hx               |   2 +-
+ source/funkin/menus/MainMenuState.hx          |  23 +-
+ .../funkin/provider/DataFolderProvider.java   |   6 +-
+ source/funkin/mobile/system/AndroidStorage.hx |  12 +
+ source/funkin/mobile/system/CopyState.hx      |   7 +-
+ .../mobile/system/StoragePermissionState.hx   |  81 ++++
+ source/funkin/mobile/ui/EditorControls.hx     | 426 ++++++++++++++++++
+ source/funkin/options/Options.hx              |   2 +-
+ .../funkin/options/categories/MiscOptions.hx  |   7 -
+ 13 files changed, 584 insertions(+), 21 deletions(-)
+ create mode 100644 source/funkin/mobile/system/StoragePermissionState.hx
+ create mode 100644 source/funkin/mobile/ui/EditorControls.hx
+
+diff --git a/project.xml b/project.xml
+index 2434308..792ad30 100644
+--- a/project.xml
++++ b/project.xml
+@@ -86,11 +86,11 @@
+ 	<!-- _________________________ Application Settings _________________________ -->
+ 	<app
+ 		title="Friday Night Funkin' - Codename Engine"
+-		file="CodenameEngine" packageName="com.yoshman29.codenameengine"
+-		package="com.yoshman29.codenameengine"
++		file="CodenameEngine" packageName="com.yoshman29.codenameengine.dev"
++		package="com.yoshman29.codenameengine.dev"
+ 		version="1.1.0" company="Yoshman29"/>
+ 
+-	<app title="FNF: Codename Engine" if="mobile"/>
++	<app title="FNF: CNE Dev" if="mobile"/>
+ 
+ 	<!--Switch Export with Unique ApplicationID and Icon-->
+ 	<set name="APP_ID" value="0x0100f6c013bbc000"/>
+@@ -125,10 +125,14 @@
+ 	<section if="android">
+ 		<architecture exclude="armv7"/>
+ 		<config:android permission="android.permission.VIBRATE"/>
++		<!-- Lets the game folder live in shared storage instead of Android/data -->
++		<config:android permission="android.permission.MANAGE_EXTERNAL_STORAGE"/>
++		<config:android permission="android.permission.READ_EXTERNAL_STORAGE"/>
++		<config:android permission="android.permission.WRITE_EXTERNAL_STORAGE"/>
+ 		<java path="source/funkin/mobile/android/java"/>
+ 		<config:android>
+-			<application>
+-				<provider android:name="funkin.provider.DataFolderProvider" android:authorities="com.yoshman29.codenameengine.docprovider" android:grantUriPermissions="true" android:exported="true" android:permission="android.permission.MANAGE_DOCUMENTS">
++			<application android:requestLegacyExternalStorage="true">
++				<provider android:name="funkin.provider.DataFolderProvider" android:authorities="com.yoshman29.codenameengine.dev.docprovider" android:grantUriPermissions="true" android:exported="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+ 					<intent-filter>
+ 						<action android:name="android.content.action.DOCUMENTS_PROVIDER"/>
+ 					</intent-filter>
+diff --git a/source/funkin/backend/system/Main.hx b/source/funkin/backend/system/Main.hx
+index 10a358f..0721fdc 100644
+--- a/source/funkin/backend/system/Main.hx
++++ b/source/funkin/backend/system/Main.hx
+@@ -160,7 +160,6 @@ class Main extends Sprite
+ 		Options.load();
+ 		#if mobile
+ 		Framerate.debugMode = 0;
+-		Options.devMode = false;
+ 		#end
+ 		funkin.backend.system.modules.AntiCrash.init();
+ 		funkin.backend.utils.ScreenUtil.init();
+@@ -178,6 +177,7 @@ class Main extends Sprite
+ 		funkin.mobile.ui.TouchPointerPlugin.initialize();
+ 		funkin.mobile.input.ExternalInput.init();
+ 		funkin.mobile.input.PCInput.init();
++		funkin.mobile.ui.EditorControls.init();
+ 		funkin.mobile.system.Haptics.init();
+ 		#if MOD_SUPPORT
+ 		funkin.mobile.ui.ModsMenuButton.init();
+diff --git a/source/funkin/backend/utils/StorageUtil.hx b/source/funkin/backend/utils/StorageUtil.hx
+index aa4a375..c1a31a3 100644
+--- a/source/funkin/backend/utils/StorageUtil.hx
++++ b/source/funkin/backend/utils/StorageUtil.hx
+@@ -19,6 +19,8 @@ class StorageUtil
+ 
+ 	public static final STORAGE_DATA:String = "Data";
+ 	public static final STORAGE_INTERNAL:String = "Internal";
++	public static final STORAGE_EXTERNAL:String = "External";
++	public static final EXTERNAL_FOLDER:String = "CodenameEngineDev";
+ 
+ 	public static final USER_FOLDERS:Array<String> = [MODS_FOLDER, ADDONS_FOLDER];
+ 
+@@ -47,6 +49,12 @@ class StorageUtil
+ 	static function findStorageDirectory():String
+ 	{
+ 		#if android
++		var external = getExternalDirectory();
++		if (external != null)
++		{
++			activeStorageType = STORAGE_EXTERNAL;
++			return external;
++		}
+ 		return getDataDirectory();
+ 		#elseif (ios || switch)
+ 		return Path.addTrailingSlash(openfl.filesystem.File.applicationStorageDirectory.nativePath);
+@@ -58,6 +66,17 @@ class StorageUtil
+ 	}
+ 
+ 	#if android
++	public static function getExternalDirectory():String
++	{
++		if (!AndroidStorage.hasAllFilesAccess())
++			return null;
++		var root = AndroidStorage.getSharedRoot();
++		if (root == null)
++			return null;
++		var path = Path.addTrailingSlash(root) + EXTERNAL_FOLDER + "/";
++		return isWritable(path) ? path : null;
++	}
++
+ 	public static function getDataDirectory():String
+ 	{
+ 		var path = AndroidStorage.isMounted() ? AndroidStorage.getPath(EXTERNAL) : null;
+@@ -147,7 +166,7 @@ class StorageUtil
+ 		createDirectory(path + LOGS_FOLDER);
+ 		createDirectory(path + CRASH_FOLDER);
+ 		#if android
+-		if (activeStorageType == STORAGE_DATA && !FileSystem.exists(path + NO_MEDIA_FILE))
++		if (activeStorageType != STORAGE_INTERNAL && !FileSystem.exists(path + NO_MEDIA_FILE))
+ 			AndroidStorage.createNoMedia(path);
+ 		#end
+ 		#end
+diff --git a/source/funkin/editors/stage/StageEditor.hx b/source/funkin/editors/stage/StageEditor.hx
+index 754d4b0..4f1d810 100644
+--- a/source/funkin/editors/stage/StageEditor.hx
++++ b/source/funkin/editors/stage/StageEditor.hx
+@@ -468,7 +468,7 @@ class StageEditor extends UIState {
+ 			//}
+ 
+ 			if (mouseMode == NONE && prevMode == NONE) {
+-				if (FlxG.mouse.pressed) {
++				if (FlxG.mouse.pressed #if mobile && !FlxG.mouse.justPressed #end) {
+ 					var x = FlxG.mouse.deltaViewX;
+ 					var y = FlxG.mouse.deltaViewY;
+ 					movedTillRel.x += x; movedTillRel.y += y;
+diff --git a/source/funkin/game/PlayState.hx b/source/funkin/game/PlayState.hx
+index 77ed112..2b6c834 100644
+--- a/source/funkin/game/PlayState.hx
++++ b/source/funkin/game/PlayState.hx
+@@ -236,7 +236,7 @@ class PlayState extends MusicBeatState
+ 	/**
+ 	 * Whenever the player can press 7, 8 or 9 to access the debug menus.
+ 	 */
+-	public var canAccessDebugMenus:Bool = #if mobile false #else !Flags.DISABLE_EDITORS #end;
++	public var canAccessDebugMenus:Bool = !Flags.DISABLE_EDITORS;
+ 	/**
+ 	 * Whether or not to show the secret gitaroo pause.
+ 	 */
+diff --git a/source/funkin/menus/MainMenuState.hx b/source/funkin/menus/MainMenuState.hx
+index 70ce7b4..b9bdbdc 100644
+--- a/source/funkin/menus/MainMenuState.hx
++++ b/source/funkin/menus/MainMenuState.hx
+@@ -30,7 +30,10 @@ class MainMenuState extends MusicBeatState
+ 
+ 	var devModeWarning:FunkinText;
+ 
+-	public var canAccessDebugMenus:Bool = #if mobile false #else !Flags.DISABLE_EDITORS #end;
++	public var canAccessDebugMenus:Bool = !Flags.DISABLE_EDITORS;
++	#if mobile
++	var editorsButton:FunkinText;
++	#end
+ 
+ 	override function create()
+ 	{
+@@ -107,6 +110,14 @@ class MainMenuState extends MusicBeatState
+ 		devModeWarning = new FunkinText(0, FlxG.height - 50, FlxG.width, "You have to enable DEVELOPER MODE in the miscellaneous settings!", 24);
+ 		devModeWarning.alignment = CENTER;
+ 		add(devModeWarning);
++		#if mobile
++		if (canAccessDebugMenus && Options.devMode) {
++			editorsButton = new FunkinText(0, 20, 0, "[ EDITORS ]", 40);
++			editorsButton.x = FlxG.width - editorsButton.width - 30 - funkin.backend.utils.ScreenUtil.safeRight;
++			editorsButton.scrollFactor.set();
++			add(editorsButton);
++		}
++		#end
+ 		devModeWarning.scrollFactor.set();
+ 		devModeWarning.alpha = 0;
+ 
+@@ -171,7 +182,15 @@ class MainMenuState extends MusicBeatState
+ 			if (controls.ACCEPT)
+ 				selectItem();
+ 
+-			if (menuItems != null && !selectedSomethin && !MobileButton.isBlocking() && !TouchUtil.overlaps(versionText)) {
++			#if mobile
++			if (editorsButton != null && TouchUtil.tappedOn(editorsButton)) {
++				persistentUpdate = false;
++				persistentDraw = true;
++				openSubState(new funkin.editors.EditorPicker());
++			}
++			#end
++
++			if (menuItems != null && !selectedSomethin && subState == null && !MobileButton.isBlocking() && !TouchUtil.overlaps(versionText) #if mobile && !(editorsButton != null && TouchUtil.overlaps(editorsButton)) #end) {
+ 				if (TouchUtil.justPressed) {
+ 					var pressed = TouchUtil.pickRow(menuItems.members, null, mobileItemSpacing / 2);
+ 					if (pressed >= 0 && pressed != curSelected) changeItem(pressed - curSelected);
+diff --git a/source/funkin/mobile/android/java/funkin/provider/DataFolderProvider.java b/source/funkin/mobile/android/java/funkin/provider/DataFolderProvider.java
+index ebeff9b..218c5a1 100644
+--- a/source/funkin/mobile/android/java/funkin/provider/DataFolderProvider.java
++++ b/source/funkin/mobile/android/java/funkin/provider/DataFolderProvider.java
+@@ -49,7 +49,11 @@ public class DataFolderProvider extends DocumentsProvider
+ 	@Override
+ 	public boolean onCreate()
+ 	{
+-		baseDir = getContext().getExternalFilesDir(null);
++		File shared = new File(android.os.Environment.getExternalStorageDirectory(), "CodenameEngineDev");
++		if (shared.isDirectory() && shared.canWrite())
++			baseDir = shared;
++		else
++			baseDir = getContext().getExternalFilesDir(null);
+ 		if (baseDir == null)
+ 			baseDir = getContext().getFilesDir();
+ 		if (baseDir == null)
+diff --git a/source/funkin/mobile/system/AndroidStorage.hx b/source/funkin/mobile/system/AndroidStorage.hx
+index 480e66b..0022d9b 100644
+--- a/source/funkin/mobile/system/AndroidStorage.hx
++++ b/source/funkin/mobile/system/AndroidStorage.hx
+@@ -10,6 +10,18 @@ class AndroidStorage
+ 	public static function getPath(location:StorageLocation, ?subfolder:String):String
+ 		return attempt(() -> Storage.getPath(location, subfolder), null);
+ 
++	public static function hasAllFilesAccess():Bool
++		return attempt(() -> Storage.hasAllFilesAccess, false);
++
++	public static function requestAllFilesAccess():Void
++		attempt(() -> { Storage.requestAccess(true); true; }, false);
++
++	public static function getSharedRoot():String
++		return attempt(() -> {
++			var path = androidmanager.os.Environment.getExternalStorageDirectory();
++			path != null && path.startsWith("/") ? path : null;
++		}, null);
++
+ 	public static function isMounted():Bool
+ 		return attempt(() -> Storage.available && Storage.writable, true);
+ 
+diff --git a/source/funkin/mobile/system/CopyState.hx b/source/funkin/mobile/system/CopyState.hx
+index 33f6f48..dc4d12f 100644
+--- a/source/funkin/mobile/system/CopyState.hx
++++ b/source/funkin/mobile/system/CopyState.hx
+@@ -59,6 +59,10 @@ class CopyState extends FlxState
+ 
+ 	public static function getStartState():Class<FlxState>
+ 	{
++		#if android
++		if (StoragePermissionState.shouldShow())
++			return StoragePermissionState;
++		#end
+ 		return needsCopy() ? CopyState : MainState;
+ 	}
+ 
+@@ -93,7 +97,8 @@ class CopyState extends FlxState
+ 
+ 	public static function hasLegacyAssets(?root:String):Bool
+ 	{
+-		#if sys
++		// This build keeps "assets" on mobile: the editors save there when no mod is loaded
++		#if (sys && !mobile)
+ 		if (root == null)
+ 			root = StorageUtil.storageDirectory;
+ 		try
+diff --git a/source/funkin/mobile/system/StoragePermissionState.hx b/source/funkin/mobile/system/StoragePermissionState.hx
+new file mode 100644
+index 0000000..f6b0b11
+--- /dev/null
++++ b/source/funkin/mobile/system/StoragePermissionState.hx
+@@ -0,0 +1,81 @@
++package funkin.mobile.system;
++
++#if android
++import flixel.FlxG;
++import flixel.FlxState;
++import flixel.text.FlxText;
++import flixel.util.FlxColor;
++import funkin.backend.utils.StorageUtil;
++
++/**
++ * Asks for "All files access" on startup, so the game folder can live outside Android/data.
++ */
++class StoragePermissionState extends FlxState
++{
++	var message:FlxText;
++	var allow:FlxText;
++	var skip:FlxText;
++	var granted:Bool = false;
++	var checkTimer:Float = 0;
++
++	public static function shouldShow():Bool
++		return !AndroidStorage.hasAllFilesAccess();
++
++	override function create()
++	{
++		super.create();
++		FlxG.mouse.visible = false;
++		message = makeText(FlxG.height * 0.2, 28,
++			'Allow file access to keep your game folder in\nInternal storage/${StorageUtil.EXTERNAL_FOLDER}\ninstead of Android/data.');
++		allow = makeText(FlxG.height * 0.6, 40, "[ ALLOW FILE ACCESS ]");
++		skip = makeText(FlxG.height * 0.8, 24, "[ Not now, use Android/data ]");
++	}
++
++	function makeText(y:Float, size:Int, text:String):FlxText
++	{
++		var field = new FlxText(0, y, FlxG.width, text, size);
++		field.setFormat(null, size, FlxColor.WHITE, CENTER);
++		add(field);
++		return field;
++	}
++
++	static function tappedLine(field:FlxText):Bool
++	{
++		for (touch in FlxG.touches.list)
++			if (touch.justReleased && Math.abs(touch.screenY - (field.y + field.height / 2)) < field.height)
++				return true;
++		return false;
++	}
++
++	override function update(elapsed:Float)
++	{
++		super.update(elapsed);
++
++		if (granted)
++		{
++			// The folder is chosen at startup, so the game has to be opened again
++			if (FlxG.touches.justReleased().length > 0)
++				Sys.exit(0);
++			return;
++		}
++
++		checkTimer -= elapsed;
++		if (checkTimer <= 0)
++		{
++			checkTimer = 0.5;
++			if (AndroidStorage.hasAllFilesAccess())
++			{
++				granted = true;
++				message.text = "File access allowed.\nTap to close, then open the game again.";
++				allow.visible = skip.visible = false;
++				return;
++			}
++		}
++
++		if (tappedLine(allow))
++			AndroidStorage.requestAllFilesAccess();
++		else if (tappedLine(skip))
++			FlxG.switchState(CopyState.needsCopy() ? new CopyState() : new funkin.backend.system.MainState());
++	}
++}
++#end
+diff --git a/source/funkin/mobile/ui/EditorControls.hx b/source/funkin/mobile/ui/EditorControls.hx
+new file mode 100644
+index 0000000..ad92ebf
+--- /dev/null
++++ b/source/funkin/mobile/ui/EditorControls.hx
+@@ -0,0 +1,426 @@
++package funkin.mobile.ui;
++
++import flixel.FlxCamera;
++import flixel.FlxG;
++import flixel.input.keyboard.FlxKey;
++import flixel.math.FlxPoint;
++import flixel.text.FlxText;
++import flixel.util.FlxColor;
++import funkin.editors.alphabet.AlphabetEditor;
++import funkin.editors.character.CharacterEditor;
++import funkin.editors.charter.Charter;
++import funkin.editors.stage.StageEditor;
++import funkin.mobile.input.ExternalInput;
++import funkin.mobile.input.PCInput;
++import funkin.mobile.input.TouchUtil;
++
++/**
++ * On-screen keyboard and mouse controls for the editors.
++ * Buttons press the same keys a physical keyboard would, so the editors' own shortcuts handle them.
++ */
++class EditorControls
++{
++	static inline var BUTTON_WIDTH:Int = 104;
++	static inline var BUTTON_HEIGHT:Int = 64;
++	static inline var GAP:Int = 8;
++	static inline var MARGIN:Int = 12;
++	static inline var WHEEL_REPEAT:Float = 0.12;
++
++	static var initialized:Bool = false;
++	static var owner:flixel.FlxState = null;
++	static var camera:FlxCamera = null;
++	static var toggle:EditorButton = null;
++	static var rightClick:EditorButton = null;
++	static var buttons:Array<EditorButton> = [];
++	static var expanded:Bool = false;
++	static var held:Array<FlxKey> = [];
++	static var swallowing:Bool = false;
++	static var rightDown:Bool = false;
++	static var wheelTimer:Float = 0;
++
++	public static function init()
++	{
++		if (initialized)
++			return;
++		initialized = true;
++		FlxG.signals.preUpdate.add(onPreUpdate);
++		FlxG.signals.preStateSwitch.add(onStateSwitch);
++		FlxG.signals.focusLost.add(releaseAll);
++	}
++
++	static function onStateSwitch()
++	{
++		releaseAll();
++		owner = null;
++		camera = null;
++		toggle = rightClick = null;
++		buttons = [];
++		expanded = false;
++	}
++
++	static function releaseAll()
++	{
++		for (key in held)
++			PCInput.setKey(key, false);
++		held = [];
++		setRight(false);
++		swallowing = false;
++	}
++
++	static function isEditor(state:flixel.FlxState):Bool
++		return (state is Charter) || (state is CharacterEditor) || (state is StageEditor) || (state is AlphabetEditor);
++
++	static function onPreUpdate()
++	{
++		var state = FlxG.state;
++		// Hidden while a popup or menu is open, those are used by tapping them directly
++		if (!isEditor(state) || state.subState != null || ExternalInput.touchDisabled)
++		{
++			releaseAll();
++			setVisible(false);
++			return;
++		}
++
++		if (owner != state)
++			build(state);
++		if (camera == null)
++			return;
++
++		// Cameras added later by the editor would otherwise draw over the buttons
++		if (FlxG.cameras.list[FlxG.cameras.list.length - 1] != camera)
++		{
++			FlxG.cameras.remove(camera, false);
++			FlxG.cameras.add(camera, false);
++		}
++
++		setVisible(true);
++		layout();
++		update();
++	}
++
++	static function build(state:flixel.FlxState)
++	{
++		releaseAll();
++		owner = state;
++		buttons = [];
++		expanded = false;
++
++		camera = new FlxCamera();
++		camera.bgColor = 0;
++		FlxG.cameras.add(camera, false);
++
++		toggle = add("KEYS", [], TOGGLE);
++		add("ESC", [ESCAPE]);
++		add("CTRL", [CONTROL], STICKY);
++		add("SHIFT", [SHIFT], STICKY);
++		add("ALT", [ALT], STICKY);
++		rightClick = add("R-CLICK", [], STICKY);
++		add("SCRL UP", [], WHEEL(1));
++		add("SCRL DN", [], WHEEL(-1));
++		add("SAVE", [CONTROL, S]);
++
++		if (state is Charter)
++		{
++			addHistory([CONTROL, Y]);
++			add("PLAY", [SPACE]);
++			add("COPY", [CONTROL, C]);
++			add("PASTE", [CONTROL, V]);
++			add("CUT", [CONTROL, X]);
++			add("DELETE", [DELETE]);
++			add("SEL ALL", [CONTROL, A]);
++			add("STEP <", [W]);
++			add("STEP >", [S]);
++			add("SECT <", [A]);
++			add("SECT >", [D]);
++			add("SNAP -", [X]);
++			add("SNAP +", [Z]);
++			add("SUS -", [Q]);
++			add("SUS +", [E]);
++			addZoom();
++		}
++		else if (state is CharacterEditor)
++		{
++			addHistory([CONTROL, Y]);
++			add("PLAY", [SPACE]);
++			add("ANIM UP", [W]);
++			add("ANIM DN", [S]);
++			addArrows();
++			add("COPY", [CONTROL, C]);
++			add("PASTE", [CONTROL, V]);
++			add("CLEAR", [CONTROL, R]);
++			addZoom();
++		}
++		else if (state is StageEditor)
++		{
++			addHistory([CONTROL, SHIFT, Z]);
++			add("SEL ALL", [CONTROL, A]);
++			add("DESEL", [CONTROL, D]);
++			add("INVERT", [CONTROL, SHIFT, I]);
++			addZoom();
++		}
++		else
++		{
++			addArrows();
++			add("PART UP", [K]);
++			add("PART DN", [I]);
++			add("PART L", [L]);
++			add("PART R", [J]);
++			addZoom();
++		}
++	}
++
++	static function addHistory(redo:Array<FlxKey>)
++	{
++		add("UNDO", [CONTROL, Z]);
++		add("REDO", redo);
++	}
++
++	static function addArrows()
++	{
++		add("LEFT", [LEFT]);
++		add("DOWN", [DOWN]);
++		add("UP", [UP]);
++		add("RIGHT", [RIGHT]);
++	}
++
++	static function addZoom()
++	{
++		add("ZOOM +", [CONTROL, NUMPADPLUS]);
++		add("ZOOM -", [CONTROL, NUMPADMINUS]);
++		add("ZOOM 0", [CONTROL, NUMPADZERO]);
++	}
++
++	static function add(name:String, keys:Array<FlxKey>, ?kind:EditorButtonKind):EditorButton
++	{
++		var button = new EditorButton(name, keys, kind != null ? kind : KEYS, BUTTON_WIDTH, BUTTON_HEIGHT);
++		button.cameras = [camera];
++		button.label.cameras = [camera];
++		owner.add(button);
++		buttons.push(button);
++		return button;
++	}
++
++	static function setVisible(visible:Bool)
++	{
++		for (button in buttons)
++		{
++			var shown = visible && (expanded || button == toggle);
++			button.enabled = button.visible = shown;
++		}
++	}
++
++	static function layout()
++	{
++		var columns = Std.int(Math.max(1, Math.floor((FlxG.width - MARGIN * 2) * 0.75 / (BUTTON_WIDTH + GAP))));
++		var index = 0;
++		for (button in buttons)
++		{
++			// The toggle sits in the bottom right corner, the rest fill rows to its left
++			if (button == toggle)
++			{
++				button.x = FlxG.width - BUTTON_WIDTH - MARGIN;
++				button.y = FlxG.height - BUTTON_HEIGHT - MARGIN;
++				continue;
++			}
++			var column = index % columns;
++			var row = Std.int(index / columns);
++			button.x = FlxG.width - MARGIN - (column + 2) * (BUTTON_WIDTH + GAP) + GAP;
++			button.y = FlxG.height - MARGIN - (row + 1) * (BUTTON_HEIGHT + GAP) + GAP;
++			index++;
++		}
++	}
++
++	static function update()
++	{
++		var desired:Array<FlxKey> = [];
++		var onButton = false;
++		var freshPress = false;
++		var anyDown = false;
++		var wheel = 0;
++
++		#if FLX_TOUCH
++		var point = FlxPoint.get();
++		for (touch in FlxG.touches.list)
++		{
++			if (touch.pressed)
++				anyDown = true;
++			var hit:EditorButton = null;
++			for (button in buttons)
++				if (button.visible && button.touchHits(touch.getWorldPosition(camera, point), camera))
++				{
++					hit = button;
++					break;
++				}
++
++			if (touch.justPressed || TouchUtil.isQuickTap(touch))
++			{
++				if (hit == null)
++					freshPress = true;
++				else
++				{
++					hit.touchID = touch.touchPointID;
++					onButton = true;
++					funkin.mobile.system.Haptics.light();
++					switch (hit.kind)
++					{
++						case TOGGLE:
++							expanded = !expanded;
++							setVisible(true);
++						case STICKY:
++							hit.latched = !hit.latched;
++						case WHEEL(direction):
++							wheel = direction;
++							wheelTimer = WHEEL_REPEAT * 3;
++						case KEYS:
++					}
++				}
++			}
++		}
++
++		for (button in buttons)
++		{
++			button.held = false;
++			if (button.touchID == null)
++				continue;
++			for (touch in FlxG.touches.list)
++				if (touch.touchPointID == button.touchID && (touch.pressed || TouchUtil.isQuickTap(touch) || touch.justPressed))
++					button.held = true;
++			if (!button.held)
++				button.touchID = null;
++		}
++		point.put();
++		#end
++
++		for (button in buttons)
++		{
++			switch (button.kind)
++			{
++				case STICKY:
++					if (button.latched)
++						for (key in button.keys)
++							if (!desired.contains(key))
++								desired.push(key);
++				case KEYS:
++					if (button.held)
++						for (key in button.keys)
++							if (!desired.contains(key))
++								desired.push(key);
++				case WHEEL(direction):
++					if (button.held && wheel == 0)
++					{
++						wheelTimer -= FlxG.elapsed;
++						if (wheelTimer <= 0)
++						{
++							wheel = direction;
++							wheelTimer = WHEEL_REPEAT;
++						}
++					}
++				case TOGGLE:
++			}
++		}
++
++		for (key in held)
++			if (!desired.contains(key))
++				PCInput.setKey(key, false);
++		for (key in desired)
++			if (!held.contains(key))
++				PCInput.setKey(key, true);
++		held = desired;
++
++		#if FLX_MOUSE
++		if (wheel != 0)
++			@:privateAccess FlxG.mouse.wheel = wheel;
++
++		// Keep taps on the buttons from also clicking the editor behind them
++		if (onButton)
++			swallowing = true;
++		if (swallowing)
++		{
++			@:privateAccess FlxG.mouse._leftButton.reset();
++			if (!anyDown)
++				swallowing = false;
++		}
++		// R-CLICK turns the next tap or drag on the editor into a right click
++		else if (rightClick.latched || rightDown)
++		{
++			@:privateAccess FlxG.mouse._leftButton.reset();
++			if (freshPress)
++				setRight(true);
++			else if (rightDown && !anyDown)
++			{
++				setRight(false);
++				rightClick.latched = false;
++			}
++		}
++		#end
++	}
++
++	static function setRight(down:Bool)
++	{
++		#if FLX_MOUSE_ADVANCED
++		if (down == rightDown)
++			return;
++		rightDown = down;
++		@:privateAccess {
++			var button = FlxG.mouse._rightButton;
++			if (down)
++				button.press();
++			else
++				button.release();
++			button.last = button.current;
++		}
++		#end
++	}
++}
++
++private enum EditorButtonKind
++{
++	KEYS;
++	STICKY;
++	TOGGLE;
++	WHEEL(direction:Int);
++}
++
++private class EditorButton extends MobileButton
++{
++	public var keys:Array<FlxKey>;
++	public var kind:EditorButtonKind;
++	public var label:FlxText;
++	public var held:Bool = false;
++	public var latched:Bool = false;
++	public var touchID:Null<Int> = null;
++
++	public function new(name:String, keys:Array<FlxKey>, kind:EditorButtonKind, width:Int, height:Int)
++	{
++		super(0, 0, null, null, 1);
++		this.keys = keys;
++		this.kind = kind;
++
++		makeGraphic(width, height, 0xFF202028);
++		updateHitbox();
++
++		label = new FlxText(0, 0, width, name, 22);
++		label.setFormat(funkin.backend.assets.Paths.font("vcr.ttf"), 22, FlxColor.WHITE, CENTER);
++		label.scrollFactor.set();
++	}
++
++	// EditorControls reads the touches itself, this stops MobileButton reacting a second time
++	override function update(elapsed:Float) {}
++
++	override function draw()
++	{
++		if (ExternalInput.touchDisabled)
++			return;
++		color = latched ? 0xFFB070FF : 0xFFFFFFFF;
++		alpha = held || latched ? 0.9 : 0.6;
++		super.draw();
++		label.setPosition(x, y + (height - label.height) / 2);
++		label.draw();
++	}
++
++	override function destroy()
++	{
++		label = flixel.util.FlxDestroyUtil.destroy(label);
++		super.destroy();
++	}
++}
+diff --git a/source/funkin/options/Options.hx b/source/funkin/options/Options.hx
+index 994befa..76f74b2 100644
+--- a/source/funkin/options/Options.hx
++++ b/source/funkin/options/Options.hx
+@@ -51,7 +51,7 @@ class Options
+ 	public static var gameplayShaders:Bool = true;
+ 	public static var colorHealthBar:Bool = true;
+ 	public static var lowMemoryMode:Bool = false;
+-	public static var devMode:Bool = false;
++	public static var devMode:Bool = #if mobile true #else false #end;
+ 	public static var splashesEnabled:Bool = true;
+ 	public static var legacyMemoryCounter:Bool = false;
+ 	public static var legacyModMenuNames:Bool = false;
+diff --git a/source/funkin/options/categories/MiscOptions.hx b/source/funkin/options/categories/MiscOptions.hx
+index 30d06da..4d889a2 100644
+--- a/source/funkin/options/categories/MiscOptions.hx
++++ b/source/funkin/options/categories/MiscOptions.hx
+@@ -11,14 +11,7 @@ class MiscOptions extends TreeMenuScreen {
+ 	public function new() {
+ 		super('optionsTree.miscellaneous-name', 'optionsTree.miscellaneous-desc', 'MiscOptions.');
+ 
+-		#if mobile
+-		Options.devMode = false;
+-		var devModeOption = new Checkbox(getNameID('devMode'), getDescID('devMode'), 'devMode');
+-		devModeOption.locked = true;
+-		add(devModeOption);
+-		#else
+ 		add(new Checkbox(getNameID('devMode'), getDescID('devMode'), 'devMode'));
+-		#end
+ 		add(new Checkbox(getNameID('allowConfigWarning'), getDescID('allowConfigWarning'), 'allowConfigWarning'));
+ 		#if UPDATE_CHECKING
+ 		if (!UpdateUtil.disabled) {
+-- 
+2.43.0
+
