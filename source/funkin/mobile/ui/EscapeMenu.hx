@@ -29,6 +29,8 @@ class EscapeMenu extends Sprite
 	var panel:Sprite;
 	var openEditors:Bool = false;
 	var testText:TextField = null;
+	var positionText:TextField = null;
+	var autoLines:Array<funkin.game.StrumLine> = [];
 	var lastKey:String = "none";
 	var lastButton:String = "none";
 
@@ -52,6 +54,7 @@ class EscapeMenu extends Sprite
 
 		openfl.Lib.current.stage.addEventListener(openfl.events.KeyboardEvent.KEY_DOWN, (e:openfl.events.KeyboardEvent) -> lastKey = "code " + e.keyCode);
 		FlxG.signals.postUpdate.add(updateTest);
+		FlxG.signals.postUpdate.add(updatePosition);
 		FlxG.signals.postUpdate.add(refresh);
 		FlxG.signals.postStateSwitch.add(onStateSwitched);
 	}
@@ -197,11 +200,91 @@ class EscapeMenu extends Sprite
 			{name: "Back", action: open},
 			{name: "New mod", action: newMod},
 			{name: "Show errors", action: showErrors},
-			{name: "Reload screen", action: reload}
+			{name: "Reload screen", action: reload},
+			{name: "Position finder: " + (positionText != null ? "ON" : "OFF"), action: togglePosition}
 		];
+		var game = PlayState.instance;
+		if (game != null && FlxG.state == game)
+		{
+			options.push({name: "Practice (no death): " + (game.canDie ? "OFF" : "ON"), action: togglePractice});
+			options.push({name: "Autoplay: " + (isAutoplaying() ? "ON" : "OFF"), action: toggleAutoplay});
+		}
 		if (ModsFolder.currentModFolder != null)
 			options.push({name: "Export mod as zip", action: exportMod});
 		showList(options);
+	}
+
+	function togglePractice()
+	{
+		var game = PlayState.instance;
+		game.canDie = !game.canDie;
+		game.validScore = false; // no highscores from test runs
+		modTools();
+	}
+
+	function isAutoplaying():Bool
+	{
+		var game = PlayState.instance;
+		for (line in autoLines)
+			if (game.strumLines.members.contains(line))
+				return true;
+		return false;
+	}
+
+	function toggleAutoplay()
+	{
+		var game = PlayState.instance;
+		if (isAutoplaying())
+		{
+			for (line in autoLines)
+				if (game.strumLines.members.contains(line))
+					line.cpu = false;
+			autoLines = [];
+		}
+		else
+		{
+			autoLines = [for (line in game.strumLines.members) if (line != null && !line.cpu) line];
+			for (line in autoLines)
+				line.cpu = true;
+			game.validScore = false;
+		}
+		modTools();
+	}
+
+	/** Shows where the finger is, to place sprites and characters without guessing. */
+	function togglePosition()
+	{
+		if (positionText != null)
+		{
+			removeChild(positionText);
+			positionText = null;
+		}
+		else
+		{
+			positionText = new TextField();
+			positionText.defaultTextFormat = new TextFormat("_sans", Std.int(stage.stageHeight / 28), 0xFFFFFF);
+			positionText.background = true;
+			positionText.backgroundColor = 0x000000;
+			positionText.selectable = false;
+			positionText.mouseEnabled = false;
+			positionText.x = stage.stageWidth * 0.2;
+			positionText.width = stage.stageWidth * 0.6;
+			positionText.height = stage.stageHeight / 20;
+			positionText.text = "Touch the screen";
+			addChild(positionText);
+		}
+		modTools();
+	}
+
+	function updatePosition()
+	{
+		if (positionText == null || panel != null || !FlxG.mouse.pressed)
+			return;
+		var camera = (PlayState.instance != null && PlayState.instance.camGame != null) ? PlayState.instance.camGame : FlxG.camera;
+		var world = FlxG.mouse.getWorldPosition(camera);
+		positionText.text = "Screen " + Math.round(FlxG.mouse.viewX) + ", " + Math.round(FlxG.mouse.viewY)
+			+ "    Game world " + Math.round(world.x) + ", " + Math.round(world.y);
+		world.put();
 	}
 
 	function newMod()
@@ -221,6 +304,13 @@ class EscapeMenu extends Sprite
 		var problems = funkin.mobile.system.MobileLog.problems;
 		var field = showText(problems.length == 0 ? "No warnings or errors since the game started." : problems.join("\n\n"));
 		field.scrollV = field.maxScrollV;
+		if (problems.length > 0)
+		{
+			var copy = makeButton("Copy", stage.stageWidth * 0.2, stage.stageHeight * 0.12, () -> lime.system.Clipboard.text = problems.join("\n"));
+			copy.x = stage.stageWidth * 0.08;
+			copy.y = stage.stageHeight * 0.82;
+			panel.addChild(copy);
+		}
 		// drag to read older ones
 		var last:Float = 0;
 		panel.addEventListener(MouseEvent.MOUSE_DOWN, (e:MouseEvent) -> last = e.stageY);
