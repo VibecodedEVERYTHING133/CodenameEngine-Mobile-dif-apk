@@ -3,6 +3,8 @@ package funkin.mobile.ui;
 import flixel.FlxG;
 import funkin.backend.MusicBeatState;
 import funkin.backend.assets.ModsFolder;
+import funkin.backend.utils.ModTools;
+import funkin.backend.utils.StorageUtil;
 import funkin.editors.EditorPicker;
 import funkin.game.PlayState;
 import funkin.editors.ui.UIState;
@@ -104,14 +106,6 @@ class EscapeMenu extends Sprite
 
 	function open()
 	{
-		close();
-		var width = stage.stageWidth;
-		var height = stage.stageHeight;
-		panel = new Sprite();
-		panel.graphics.beginFill(0x000000, 0.8);
-		panel.graphics.drawRect(0, 0, width, height);
-		panel.graphics.endFill();
-
 		var options:Array<{name:String, action:Void->Void}> = [{name: "Back to game", action: close}];
 		if (FlxG.state.subState != null)
 			options.push({name: "Close popup / Resume", action: closePopup});
@@ -119,13 +113,8 @@ class EscapeMenu extends Sprite
 			options.push({name: "Editors", action: editors});
 		options.push({name: "Exit to main menu", action: mainMenu});
 		options.push({name: "Controller test", action: controllerTest});
-		if (Options.devFiles)
-			options.push({name: "Turn off developer files", action: () -> {
-				Options.devFiles = false;
-				Options.save();
-				unlock();
-				FlxG.switchState(new funkin.backend.system.MainState());
-			}});
+		if (Options.devMode)
+			options.push({name: "Mod tools", action: modTools});
 		if (ModsFolder.currentModFolder != null)
 			options.push({name: "Turn off mod", action: () -> {
 				unlock();
@@ -133,8 +122,20 @@ class EscapeMenu extends Sprite
 			}});
 		options.push({name: "Quit game", action: () -> Sys.exit(0)});
 
+		showList(options);
+	}
+
+	function showList(options:Array<{name:String, action:Void->Void}>)
+	{
+		var width = stage.stageWidth;
+		var height = stage.stageHeight;
 		var itemHeight = height / (options.length + 2);
 		var itemWidth = width * 0.5;
+		close();
+		panel = new Sprite();
+		panel.graphics.beginFill(0x000000, 0.8);
+		panel.graphics.drawRect(0, 0, width, height);
+		panel.graphics.endFill();
 		for (index => option in options)
 		{
 			var button = makeButton(option.name, itemWidth, itemHeight * 0.85, () -> {
@@ -158,30 +159,105 @@ class EscapeMenu extends Sprite
 		testText = null;
 	}
 
-	/** Shows what a controller sends, to find out which buttons reach the game. */
-	function controllerTest()
+	function showText(text:String):TextField
 	{
+		close();
 		var width = stage.stageWidth;
 		var height = stage.stageHeight;
 		panel = new Sprite();
 		panel.graphics.beginFill(0x000000, 0.9);
 		panel.graphics.drawRect(0, 0, width, height);
 		panel.graphics.endFill();
-		testText = new TextField();
-		testText.defaultTextFormat = new TextFormat("_sans", Std.int(height / 22), 0xFFFFFF);
-		testText.x = width * 0.08;
-		testText.y = height * 0.08;
-		testText.width = width * 0.84;
-		testText.height = height * 0.65;
-		testText.wordWrap = true;
-		testText.selectable = false;
-		panel.addChild(testText);
+		var field = new TextField();
+		field.defaultTextFormat = new TextFormat("_sans", Std.int(height / 26), 0xFFFFFF);
+		field.x = width * 0.08;
+		field.y = height * 0.06;
+		field.width = width * 0.84;
+		field.height = height * 0.7;
+		field.wordWrap = true;
+		field.selectable = false;
+		field.text = text;
+		panel.addChild(field);
 		var done = makeButton("Close", width * 0.3, height * 0.12, close);
 		done.x = width * 0.35;
-		done.y = height * 0.8;
+		done.y = height * 0.82;
 		panel.addChild(done);
 		addChild(panel);
 		tab.visible = false;
+		return field;
+	}
+
+	/** Shows what a controller sends, to find out which buttons reach the game. */
+	function controllerTest()
+		testText = showText("");
+
+	function modTools()
+	{
+		var options:Array<{name:String, action:Void->Void}> = [
+			{name: "Back", action: open},
+			{name: "New mod", action: newMod},
+			{name: "Show errors", action: showErrors},
+			{name: "Reload screen", action: reload}
+		];
+		if (ModsFolder.currentModFolder != null)
+			options.push({name: "Export mod as zip", action: exportMod});
+		showList(options);
+	}
+
+	function newMod()
+	{
+		try
+		{
+			var name = ModTools.createMod(ModsFolder.modsPath, funkin.editors.ModConfigWarning.defaultModConfigText);
+			unlock();
+			ModsFolder.switchMod(name);
+		}
+		catch (e:Dynamic)
+			showText("Couldn't make the mod:\n" + e);
+	}
+
+	function showErrors()
+	{
+		var problems = funkin.mobile.system.MobileLog.problems;
+		var field = showText(problems.length == 0 ? "No warnings or errors since the game started." : problems.join("\n\n"));
+		field.scrollV = field.maxScrollV;
+		// drag to read older ones
+		var last:Float = 0;
+		panel.addEventListener(MouseEvent.MOUSE_DOWN, (e:MouseEvent) -> last = e.stageY);
+		panel.addEventListener(MouseEvent.MOUSE_MOVE, (e:MouseEvent) -> {
+			if (e.buttonDown && Math.abs(e.stageY - last) > 20)
+			{
+				field.scrollV += e.stageY < last ? 1 : -1;
+				last = e.stageY;
+			}
+		});
+	}
+
+	function reload()
+	{
+		unlock();
+		FlxG.resetState();
+	}
+
+	function exportMod()
+	{
+		var name = ModsFolder.currentModFolder;
+		var source = ModsFolder.modsPath + name;
+		if (!sys.FileSystem.exists(source) || !sys.FileSystem.isDirectory(source))
+		{
+			showText("This mod is already a zip file in your mods folder.");
+			return;
+		}
+		try
+		{
+			var folder = StorageUtil.storageDirectory + "exports";
+			StorageUtil.createDirectory(folder);
+			var target = folder + "/" + name + ".zip";
+			var count = ModTools.zipFolder(source, target);
+			showText("Saved " + count + " files to:\n" + target + "\n\nAnyone can put this zip in their Codename Engine mods folder.");
+		}
+		catch (e:Dynamic)
+			showText("Couldn't export the mod:\n" + e);
 	}
 
 	function updateTest()

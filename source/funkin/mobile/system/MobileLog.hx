@@ -10,6 +10,19 @@ class MobileLog
 {
 	public static var enabled:Bool = true;
 
+	static inline var MAX_PROBLEMS:Int = 30;
+
+	/** The latest warnings and errors, to read them on the device. */
+	public static var problems:Array<String> = [];
+
+	public static function addProblem(line:String)
+	{
+		problems.push(line);
+		if (problems.length > MAX_PROBLEMS)
+			problems.shift();
+	}
+
+
 	#if sys
 	static var output:FileOutput = null;
 	static var failed:Bool = false;

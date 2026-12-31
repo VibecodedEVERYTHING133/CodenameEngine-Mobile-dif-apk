@@ -133,6 +133,8 @@ final class Logs {
 			Sys.println(line);
 		} catch (_:Dynamic) {}
 		funkin.mobile.system.MobileLog.write(line);
+		if (text.length > 0 && (text[0].level == WARNING || text[0].level == ERROR || text[0].level == FAILURE))
+			funkin.mobile.system.MobileLog.addProblem(line);
 		#else
 		nativeTrace([for(t in text) t.text].join(""));
 		#end

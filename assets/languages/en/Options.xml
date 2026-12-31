@@ -222,8 +222,6 @@
 	</group>
 
 	<group name="DebugOptions" prefix="DebugOptions.">
-		<str id="devFiles-name">Developer Files (DEBUG)</str>
-		<str id="devFiles-desc">WARNING: for testing only. Files in the devfiles folder replace the game files and can break or crash the game.</str>
 		<str id="title">Debug Options</str>
 		<str id="desc">Use this menu to enable or disable debug options.</str>
 

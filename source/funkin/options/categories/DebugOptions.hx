@@ -4,9 +4,6 @@ class DebugOptions extends TreeMenuScreen {
 	public function new() {
 		super('DebugOptions.title', 'DebugOptions.desc', 'DebugOptions.');
 
-		#if mobile
-		add(new Checkbox(getNameID("devFiles"), getDescID("devFiles"), "devFiles", () -> funkin.mobile.system.DevFiles.onToggle()));
-		#end
 		#if windows
 		add(new TextOption(getNameID("showConsole"), getDescID("showConsole"), () -> funkin.backend.utils.NativeAPI.allocConsole()));
 		#if IMGUI_ENABLED
