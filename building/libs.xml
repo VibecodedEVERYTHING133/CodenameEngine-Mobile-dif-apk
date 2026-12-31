@@ -6,7 +6,7 @@
 		<!-- Hxcpp & OpenFL & Lime (Required for Flixel) -->
 		<git name="hxcpp" url="https://github.com/CodenameCrew/cne-hxcpp"/>
 		<git name="openfl" url="https://github.com/CodenameCrew/cne-openfl" ref="cne" skipDeps="true"/>
-		<git name="lime" url="https://github.com/CodenameCrew/cne-lime" ref="cne" skipDeps="true"/>
+		<git name="lime" url="https://github.com/CodenameCrew/cne-lime" ref="5f19e3f7d7d2d0a5a6f3d4a9f0490d808910e0ab" skipDeps="true"/>
 
 		<!-- Flixel -->
 		<git name="flixel" url="https://github.com/CodenameCrew/cne-flixel" ref="cne" skipDeps="true"/>
@@ -20,7 +20,7 @@
 		<!-- Other Libraries -->
 		<git name="hxdiscord_rpc" url="https://github.com/CodenameCrew/cne-hxdiscord_rpc" ref="old" skipDeps="true"/>
 		<git name="hxvlc" url="https://github.com/CodenameCrew/cne-hxvlc" skipDeps="true"/>
-		<git name="foxlite" url="https://github.com/CodenameCrew/cne-puplite" skipDeps="true"/>
+		<git name="foxlite" url="https://github.com/CodenameCrew/cne-puplite" ref="0a66ab9be98a10174e7d7419dcaaffb2d93887e1" skipDeps="true"/>
 		<lib name="hxcpp-debug-server"/>
 		<lib name="markdown"/>
 		<lib name="nape-haxe4"/>
