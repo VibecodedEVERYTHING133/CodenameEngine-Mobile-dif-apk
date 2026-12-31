@@ -26,6 +26,9 @@ class EscapeMenu extends Sprite
 	var tab:Sprite;
 	var panel:Sprite;
 	var openEditors:Bool = false;
+	var testText:TextField = null;
+	var lastKey:String = "none";
+	var lastButton:String = "none";
 
 	public static function init()
 	{
@@ -45,6 +48,8 @@ class EscapeMenu extends Sprite
 		for (type in [TouchEvent.TOUCH_BEGIN, TouchEvent.TOUCH_END, TouchEvent.TOUCH_MOVE])
 			addEventListener(type, (e:Event) -> e.stopPropagation());
 
+		openfl.Lib.current.stage.addEventListener(openfl.events.KeyboardEvent.KEY_DOWN, (e:openfl.events.KeyboardEvent) -> lastKey = "code " + e.keyCode);
+		FlxG.signals.postUpdate.add(updateTest);
 		FlxG.signals.postUpdate.add(refresh);
 		FlxG.signals.postStateSwitch.add(onStateSwitched);
 	}
@@ -113,6 +118,14 @@ class EscapeMenu extends Sprite
 		if (Options.devMode && !Flags.DISABLE_EDITORS && !(FlxG.state is UIState))
 			options.push({name: "Editors", action: editors});
 		options.push({name: "Exit to main menu", action: mainMenu});
+		options.push({name: "Controller test", action: controllerTest});
+		if (Options.devFiles)
+			options.push({name: "Turn off developer files", action: () -> {
+				Options.devFiles = false;
+				Options.save();
+				unlock();
+				FlxG.switchState(new funkin.backend.system.MainState());
+			}});
 		if (ModsFolder.currentModFolder != null)
 			options.push({name: "Turn off mod", action: () -> {
 				unlock();
@@ -142,6 +155,50 @@ class EscapeMenu extends Sprite
 			return;
 		removeChild(panel);
 		panel = null;
+		testText = null;
+	}
+
+	/** Shows what a controller sends, to find out which buttons reach the game. */
+	function controllerTest()
+	{
+		var width = stage.stageWidth;
+		var height = stage.stageHeight;
+		panel = new Sprite();
+		panel.graphics.beginFill(0x000000, 0.9);
+		panel.graphics.drawRect(0, 0, width, height);
+		panel.graphics.endFill();
+		testText = new TextField();
+		testText.defaultTextFormat = new TextFormat("_sans", Std.int(height / 22), 0xFFFFFF);
+		testText.x = width * 0.08;
+		testText.y = height * 0.08;
+		testText.width = width * 0.84;
+		testText.height = height * 0.65;
+		testText.wordWrap = true;
+		testText.selectable = false;
+		panel.addChild(testText);
+		var done = makeButton("Close", width * 0.3, height * 0.12, close);
+		done.x = width * 0.35;
+		done.y = height * 0.8;
+		panel.addChild(done);
+		addChild(panel);
+		tab.visible = false;
+	}
+
+	function updateTest()
+	{
+		if (testText == null)
+			return;
+		var pads = FlxG.gamepads.getActiveGamepads();
+		var sticks = "";
+		for (pad in pads)
+		{
+			var pressed = pad.firstJustPressedID();
+			if (pressed != NONE)
+				lastButton = pressed.toString();
+			sticks += "\n" + pad.name + "  left stick: " + Math.round(pad.analog.value.LEFT_STICK_X * 100) / 100 + ", " + Math.round(pad.analog.value.LEFT_STICK_Y * 100) / 100;
+		}
+		testText.text = "Press buttons and move the sticks, then take a screenshot.\n\nGamepads found: " + pads.length + sticks
+			+ "\nLast gamepad button: " + lastButton + "\nLast key: " + lastKey;
 	}
 
 	/** Stops the current screen's scripts and transitions from blocking the way out. */

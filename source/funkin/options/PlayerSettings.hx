@@ -57,7 +57,13 @@ class  PlayerSettings
 			++numPlayers;
 		}
 
+		#if mobile
+		// Android often reports controllers after launch, so listen to every gamepad from the start
+		player1.controls.addDefaultGamepad(-1 /* FlxInputDeviceID.ALL */);
+		var numGamepads = 0;
+		#else
 		var numGamepads = FlxG.gamepads.numActiveGamepads;
+		#end
 		if (numGamepads > 0)
 		{
 			var gamepad = FlxG.gamepads.getByID(0);

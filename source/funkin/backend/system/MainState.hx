@@ -124,6 +124,11 @@ class MainState extends FlxState {
 
 		for (addon in _highPriorityAddons)
 			loadLib(addon.path, ltrim(addon.name, "[HIGH]"));
+
+		#if mobile
+		// last, so it wins over the game and the mods
+		funkin.mobile.system.DevFiles.load();
+		#end
 		#end
 
 		Flags.reset();

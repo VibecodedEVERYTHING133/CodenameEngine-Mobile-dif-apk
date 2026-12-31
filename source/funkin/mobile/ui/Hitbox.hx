@@ -5,6 +5,7 @@ import flixel.FlxCamera;
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.math.FlxPoint;
+import flixel.util.FlxColor;
 import funkin.mobile.input.ExternalInput;
 import funkin.mobile.input.TouchUtil;
 
@@ -52,7 +53,14 @@ class Hitbox extends FlxBasic
 	}
 
 	public static function isArrowsMode():Bool
-		return #if mobile !ExternalInput.connected #else false #end;
+		return #if mobile !ExternalInput.connected && Options.noteControls == "Arrows" #else false #end;
+
+	/** Screen split into one touch column per key, with the original HUD. */
+	public static function isColumnsMode():Bool
+		return Options.noteControls != "Arrows";
+
+	static final LANE_COLORS:Array<FlxColor> = [0xFFC24B99, 0xFF00FFFF, 0xFF12FA05, 0xFFF9393F];
+	var column:FlxSprite = null;
 
 	public static function getArrowsAmplification():Float
 	{
@@ -184,10 +192,12 @@ class Hitbox extends FlxBasic
 
 		var previous = touchLanes.exists(id) ? touchLanes.get(id) : -1;
 		var lane = -1;
-		if (previous >= 0 && previous < keyCount && !justPressed)
+		if (previous >= 0 && previous < keyCount && !justPressed && !isColumnsMode())
 			lane = resolveHeldLane(previous, worldX, worldY);
 		else
 			lane = getLaneAt(worldX, worldY);
+		if (isColumnsMode())
+			lane = Std.int(Math.max(0, Math.min(keyCount - 1, x / FlxG.width * keyCount)));
 		if (lane < 0 || lane >= keyCount)
 			return;
 
@@ -298,8 +308,35 @@ class Hitbox extends FlxBasic
 		refresh();
 	}
 
+	override function draw()
+	{
+		super.draw();
+		if (!isColumnsMode() || ExternalInput.touchDisabled || Options.hitboxOpacity <= 0)
+			return;
+		if (column == null)
+		{
+			column = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
+			column.scrollFactor.set();
+		}
+		column.cameras = cameras;
+		var width = FlxG.width / keyCount;
+		for (i in 0...keyCount)
+		{
+			var held = pressedLanes[i];
+			column.color = LANE_COLORS[i % LANE_COLORS.length];
+			column.alpha = Options.hitboxOpacity * (held ? 1 : 0.6);
+			// a strip along the bottom when idle, the whole column while held
+			var height = held ? FlxG.height : 12;
+			column.setGraphicSize(width - 4, height);
+			column.updateHitbox();
+			column.setPosition(i * width + 2, FlxG.height - height);
+			column.draw();
+		}
+	}
+
 	override function destroy()
 	{
+		column = flixel.util.FlxDestroyUtil.destroy(column);
 		arrowTargets = null;
 		arrowCamera = null;
 		if (instance == this)

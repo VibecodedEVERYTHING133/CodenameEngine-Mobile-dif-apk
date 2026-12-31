@@ -42,6 +42,9 @@ class Options
 	public static var hapticsMode:String = "All";
 	public static var hapticsIntensity:Float = 1;
 	public static var pcInput:Bool = true;
+	public static var noteControls:String = "Hitbox";
+	public static var hitboxOpacity:Float = 0.3;
+	public static var devFiles:Bool = false;
 	public static var antialiasing:Bool = true;
 	public static var volume:Float = 1;
 	public static var volumeMusic:Float = 1;

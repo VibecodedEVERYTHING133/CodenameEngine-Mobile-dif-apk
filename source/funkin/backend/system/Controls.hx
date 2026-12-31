@@ -94,7 +94,7 @@ class Controls extends FlxActionSet
 	// Note Controls
 
 	#if !switch
-	@:rawGamepad([DPAD_UP, LEFT_STICK_DIGITAL_UP])
+	@:rawGamepad([DPAD_UP, LEFT_STICK_DIGITAL_UP, Y, RIGHT_SHOULDER])
 	#else
 	@:rawGamepad([DPAD_UP, LEFT_STICK_DIGITAL_UP, RIGHT_STICK_DIGITAL_UP])
 	#end
@@ -103,7 +103,7 @@ class Controls extends FlxActionSet
 	@:justReleased("note-up") public var NOTE_UP_R(get, set): Bool;
 
 	#if !switch
-	@:rawGamepad([DPAD_LEFT, LEFT_STICK_DIGITAL_LEFT])
+	@:rawGamepad([DPAD_LEFT, LEFT_STICK_DIGITAL_LEFT, X, LEFT_TRIGGER])
 	#else
 	@:rawGamepad([DPAD_LEFT, LEFT_STICK_DIGITAL_LEFT, RIGHT_STICK_DIGITAL_LEFT])
 	#end
@@ -112,7 +112,7 @@ class Controls extends FlxActionSet
 	@:justReleased("note-left") public var NOTE_LEFT_R(get, set): Bool;
 
 	#if !switch
-	@:rawGamepad([DPAD_RIGHT, LEFT_STICK_DIGITAL_RIGHT])
+	@:rawGamepad([DPAD_RIGHT, LEFT_STICK_DIGITAL_RIGHT, B, RIGHT_TRIGGER])
 	#else
 	@:rawGamepad([DPAD_RIGHT, LEFT_STICK_DIGITAL_RIGHT, RIGHT_STICK_DIGITAL_RIGHT])
 	#end
@@ -121,7 +121,7 @@ class Controls extends FlxActionSet
 	@:justReleased("note-right") public var NOTE_RIGHT_R(get, set): Bool;
 
 	#if !switch
-	@:rawGamepad([DPAD_DOWN, LEFT_STICK_DIGITAL_DOWN])
+	@:rawGamepad([DPAD_DOWN, LEFT_STICK_DIGITAL_DOWN, A, LEFT_SHOULDER])
 	#else
 	@:rawGamepad([DPAD_DOWN, LEFT_STICK_DIGITAL_DOWN, RIGHT_STICK_DIGITAL_DOWN])
 	#end
@@ -144,7 +144,7 @@ class Controls extends FlxActionSet
 	@:pressed("pause") public var PAUSE_HOLD(get, set): Bool;
 	@:justReleased("pause") public var PAUSE_R(get, set): Bool;
 
-	@:gamepad([Y])
+	@:gamepad([#if !mobile Y #end])
 	@:justPressed("reset") public var RESET(get, set): Bool;
 	@:pressed("reset") public var RESET_HOLD(get, set): Bool;
 	@:justReleased("reset") public var RESET_R(get, set): Bool;

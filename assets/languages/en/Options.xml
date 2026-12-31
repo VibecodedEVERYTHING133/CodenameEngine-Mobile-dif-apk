@@ -184,6 +184,10 @@
 	</group>
 
 	<group name="MobileOptions" prefix="MobileOptions.">
+		<str id="noteControls-name">Note Controls</str>
+		<str id="noteControls-desc">Hitbox keeps the original game HUD and splits the screen into touch columns. Arrows uses the big mobile arrows you tap.</str>
+		<str id="hitboxOpacity-name">Hitbox Opacity</str>
+		<str id="hitboxOpacity-desc">How visible the hitbox columns are. 0 hides them.</str>
 		<str id="pcInput-name">PC Input for Mods</str>
 		<str id="pcInput-desc">Turns touches into keyboard and mouse input, so mods made for PC respond to touch. Turn it off if a mod reacts twice to a touch.</str>
 		<str id="hapticsMode-name">Haptics</str>
@@ -218,6 +222,8 @@
 	</group>
 
 	<group name="DebugOptions" prefix="DebugOptions.">
+		<str id="devFiles-name">Developer Files (DEBUG)</str>
+		<str id="devFiles-desc">WARNING: for testing only. Files in the devfiles folder replace the game files and can break or crash the game.</str>
 		<str id="title">Debug Options</str>
 		<str id="desc">Use this menu to enable or disable debug options.</str>
 
