@@ -111,6 +111,12 @@ class CharterEventTypeSelection extends UISubstateWindow {
 			buttonCameras.scroll.y = CoolUtil.bound(buttonCameras.scroll.y - (buttonsBG.hovered ? FlxG.mouse.wheel : 0) * 12, 0,
 				(buttons[buttons.length-1].y + buttons[buttons.length-1].bHeight) - buttonCameras.height);
 
+		#if mobile
+		if (buttons.length > 16 && buttonsBG.hovered)
+			buttonCameras.scroll.y = CoolUtil.bound(buttonCameras.scroll.y - funkin.mobile.input.DragScroll.take(), 0,
+				(buttons[buttons.length-1].y + buttons[buttons.length-1].bHeight) - buttonCameras.height);
+		#end
+
 		upIndicator.setPosition((buttonsBG.bWidth/2) - (upIndicator.fieldWidth/2), 22 + (FlxMath.fastSin(sinner*2) * 4));
 		downIndicator.setPosition((buttonsBG.bWidth/2) - (downIndicator.fieldWidth/2), (buttonsBG.bHeight-downIndicator.height-22) - (FlxMath.fastSin(sinner*2) * 4));
 

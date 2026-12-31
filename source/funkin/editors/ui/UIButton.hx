@@ -32,7 +32,7 @@ class UIButton extends UISliceSprite {
 			hasBeenPressed = true;
 			UIState.playEditorSound(Flags.DEFAULT_EDITOR_BUTTONCLICK_SOUND);
 		}
-		if (FlxG.mouse.justReleased && callback != null && shouldPress && hasBeenPressed) {
+		if (FlxG.mouse.justReleased && callback != null && shouldPress && hasBeenPressed #if mobile && !funkin.mobile.input.DragScroll.consumed #end) {
 			callback();
 			hasBeenPressed = false;
 		}

@@ -886,6 +886,27 @@ class Charter extends UIState {
 	#if REGION
 	public var gridActionType:CharterGridActionType = NONE;
 	public var dragStartPos:FlxPoint = new FlxPoint();
+
+	#if mobile
+	var __dragScrolling:Bool = false;
+
+	// Dragging the event columns or the empty space beside the notes moves through the song
+	function dragScrollSong() {
+		if (FlxG.mouse.justPressed) {
+			var pos = FlxG.mouse.getWorldPosition(charterCamera);
+			__dragScrolling = subState == null && !topMenuSpr.anyMenuOpened && (pos.x < 0 || pos.x > strumLines.totalKeyCount * 40);
+			pos.put();
+		}
+		if (!__dragScrolling || subState != null || gridActionType != NONE && gridActionType != BOX_SELECTION || FlxG.sound.music.playing)
+			return;
+		var moved = funkin.mobile.input.DragScroll.take();
+		if (funkin.mobile.input.DragScroll.consumed) {
+			isSelecting = false;
+			gridActionType = NONE;
+			Conductor.songPosition -= moved / (40 * charterCamera.zoom) * Conductor.stepCrochet;
+		}
+	}
+	#end
 	public var mousePos:FlxPoint = new FlxPoint();
 	public var selectionDragging:Bool = false;
 	public var isSelecting:Bool = false;
@@ -1566,6 +1587,10 @@ class Charter extends UIState {
 				}
 			}
 		}
+
+		#if mobile
+		dragScrollSong();
+		#end
 
 		var songLength = FlxG.sound.music.getDefault(vocals).length;
 		Conductor.songPosition = CoolUtil.bound(Conductor.songPosition + Conductor.songOffset, 0, songLength);

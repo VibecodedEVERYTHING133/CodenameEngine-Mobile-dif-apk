@@ -76,6 +76,25 @@ class ExternalInput
 		#end
 	}
 
+	static var headset:Null<Bool> = null;
+
+	public static function isHeadset():Bool
+	{
+		if (headset == null)
+		{
+			headset = false;
+			#if android
+			try
+			{
+				var maker = androidmanager.os.Build.MANUFACTURER.toLowerCase();
+				headset = maker == "oculus" || maker == "meta";
+			}
+			catch (_:Dynamic) {}
+			#end
+		}
+		return headset;
+	}
+
 	static function get_connected():Bool
 	{
 		if (!initialized)
@@ -84,5 +103,5 @@ class ExternalInput
 	}
 
 	static function get_touchDisabled():Bool
-		return #if mobile connected #else false #end;
+		return #if mobile connected && !isHeadset() #else false #end;
 }

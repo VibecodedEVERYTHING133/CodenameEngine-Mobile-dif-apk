@@ -119,7 +119,7 @@ class UIContextMenu extends MusicBeatSubstate {
 	}
 
 	public override function update(elapsed:Float) {
-		if (__oobDeletion && FlxG.mouse.justPressed && !bg.hoveredByChild && !hoveringAnyChildren())
+		if (__oobDeletion && FlxG.mouse.justPressed && !pointerOver() && !hoveringAnyChildren())
 			closeWithParents();
 
 		__oobDeletion = true;
@@ -128,6 +128,11 @@ class UIContextMenu extends MusicBeatSubstate {
 
 		if (FlxG.mouse.wheel != 0.0)
 			scroll = FlxMath.bound(scroll + (FlxG.mouse.wheel * -20.0), !flipped ? 0.0 : -Math.max(bg.bHeight - FlxG.height*0.5, 0.0), flipped ? 0.0 : Math.max(bg.bHeight - FlxG.height*0.5, 0.0));
+
+		#if mobile
+		if (bg.bHeight > FlxG.height*0.5 && pointerOver())
+			scroll = FlxMath.bound(scroll - funkin.mobile.input.DragScroll.take(), !flipped ? 0.0 : -Math.max(bg.bHeight - FlxG.height*0.5, 0.0), flipped ? 0.0 : Math.max(bg.bHeight - FlxG.height*0.5, 0.0));
+		#end
 
 		contextCam.scroll.y = CoolUtil.fpsLerp(contextCam.scroll.y, scroll, 0.5);
 		contextCam.alpha = CoolUtil.fpsLerp(contextCam.alpha, 1, 0.25);
@@ -172,6 +177,13 @@ class UIContextMenu extends MusicBeatSubstate {
 		}
 		close();
 	}
+	function pointerOver():Bool {
+		if (bg == null)
+			return false;
+		@:privateAccess bg.__rect.set(bg.x, bg.y, bg.bWidth, bg.bHeight);
+		return @:privateAccess UIState.state.isOverlapping(bg, bg.__rect);
+	}
+
 	public function hoveringAnyParents() {
 		if (parentContextMenu != null) {
 			return parentContextMenu.bg.hoveredByChild || parentContextMenu.hoveringAnyParents();
@@ -180,7 +192,7 @@ class UIContextMenu extends MusicBeatSubstate {
 	}
 	public function hoveringAnyChildren() {
 		if (childContextMenu != null) {
-			return childContextMenu.bg.hoveredByChild || childContextMenu.hoveringAnyChildren();
+			return childContextMenu.pointerOver() || childContextMenu.hoveringAnyChildren();
 		}
 		return false;
 	}
@@ -361,7 +373,7 @@ class UIContextMenuOptionSpr extends UISliceSprite {
 			case SLIDER:
 				
 			default:
-				if (FlxG.mouse.justReleased)
+				if (FlxG.mouse.justReleased #if mobile && !funkin.mobile.input.DragScroll.consumed #end)
 					parent.select(option);
 		}
 	}

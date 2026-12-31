@@ -263,7 +263,7 @@ class CharterEventScreenNew extends MusicBeatSubstate {
 				}
 
 				if (boundingParamYHeight > eventCam.height)
-					eventCam.scroll.y = CoolUtil.bound(eventCam.scroll.y - (FlxG.mouse.wheel * 12), 0, boundingParamYHeight - eventCam.height);
+					eventCam.scroll.y = CoolUtil.bound(eventCam.scroll.y - (FlxG.mouse.wheel * 12) #if mobile - funkin.mobile.input.DragScroll.take() #end, 0, boundingParamYHeight - eventCam.height);
 			}
 		} else if (Charter.instance.curContextMenu == null && ((FlxG.mouse.justReleased && !__clickedWhileHovering) || FlxG.mouse.wheel != 0)) {
 			if (__ignoreLastClick) 

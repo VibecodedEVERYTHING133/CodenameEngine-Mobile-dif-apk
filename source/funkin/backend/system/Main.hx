@@ -178,6 +178,8 @@ class Main extends Sprite
 		funkin.mobile.input.ExternalInput.init();
 		funkin.mobile.input.PCInput.init();
 		funkin.mobile.ui.EditorControls.init();
+		funkin.mobile.input.DragScroll.init();
+		funkin.mobile.ui.EscapeMenu.init();
 		funkin.mobile.system.Haptics.init();
 		#if MOD_SUPPORT
 		funkin.mobile.ui.ModsMenuButton.init();

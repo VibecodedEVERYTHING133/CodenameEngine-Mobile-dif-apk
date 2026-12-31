@@ -27,7 +27,7 @@ class CharterEventAdd extends UISliceSprite {
 
 	public override function onHovered() {
 		super.onHovered();
-		if (FlxG.mouse.justReleased && FlxG.state.subState == null) {
+		if (FlxG.mouse.justReleased && FlxG.state.subState == null #if mobile && !funkin.mobile.input.DragScroll.consumed #end) {
 			if (curCharterEvent != null)
 				Charter.instance.openSubState(new CharterEventScreenNew(curCharterEvent));
 			else {

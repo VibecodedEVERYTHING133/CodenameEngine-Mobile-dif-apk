@@ -79,7 +79,8 @@ class UIButtonList<T:UIButton> extends UIWindow {
 					CoolUtil.fpsLerp(button.y, endButtonY + globalButtonOffset.y + buttonsOffset.y, 0.25));
 			}
 			endButtonY += button.bHeight+buttonSpacing;
-			if (button.hovered && FlxG.mouse.justPressed) curMoving = button;
+			// a list too long to fit is scrolled by dragging it, a short one is reordered
+			if (button.hovered && FlxG.mouse.justPressed #if mobile && !overflows() #end) curMoving = button;
 		}
 
 		if (addButton != null)
@@ -88,7 +89,8 @@ class UIButtonList<T:UIButton> extends UIWindow {
 				CoolUtil.fpsLerp(addButton.y, endButtonY + globalButtonOffset.y, 0.25));
 
 		if (curMoving != null) {
-			curMovingInterval += FlxG.mouse.deltaY;
+			// a finger jumps to where it lands, which isn't a drag
+			if (!FlxG.mouse.justPressed) curMovingInterval += FlxG.mouse.deltaY;
 			if (Math.abs(curMovingInterval) > addButton.bHeight / 2) {
 				curMovingInterval = 999;
 				var mousePos = FlxG.mouse.getWorldPosition(buttonCameras);
@@ -105,6 +107,10 @@ class UIButtonList<T:UIButton> extends UIWindow {
 		addIcon.y = addButton.y + addButton.bHeight / 2 - addIcon.height / 2;
 	}
 	var nextscrollY:Float = 0;
+
+	function overflows():Bool
+		return addButton != null && addButton.y + 32 + (buttonSpacing*1.5) > buttonCameras.height;
+
 	public override function update(elapsed:Float) {
 		updateButtonsPos(elapsed);
 		dragging = Math.abs(curMovingInterval) > addButton.bHeight / 2;
@@ -119,6 +125,11 @@ class UIButtonList<T:UIButton> extends UIWindow {
 			nextscrollY += Math.min(mousePos.y - 100, 0) / 8;
 			mousePos.put();
 		}
+
+		#if mobile
+		if (hovered && overflows())
+			nextscrollY = CoolUtil.bound(nextscrollY - funkin.mobile.input.DragScroll.take(), -buttonSpacing, Math.max((addButton.y + 32 + (buttonSpacing*1.5)) - buttonCameras.height, -buttonSpacing));
+		#end
 
 		buttonCameras.scroll.y = FlxMath.lerp(buttonCameras.scroll.y, nextscrollY, 1/3);
 

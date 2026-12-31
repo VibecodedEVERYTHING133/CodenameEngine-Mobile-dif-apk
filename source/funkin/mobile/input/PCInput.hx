@@ -190,13 +190,29 @@ class PCInput
 		var total = 0;
 		for (pack in packs)
 			total += ScriptInputInfo.count(pack);
+		var pauseCode = getPauseCode(state);
+		if (pauseCode != null)
+			total++;
 		if (total == scannedScripts)
 			return;
 		scannedScripts = total;
 		info = new ScriptInputInfo();
 		for (pack in packs)
 			info.scan(pack);
+		if (pauseCode != null)
+			info.scanCode(pauseCode);
 		layoutButtons(state);
+	}
+
+	/** The code of a mod's pause script that replaces the default pause menu, else null. */
+	static function getPauseCode(state:FlxState):String
+	{
+		if (!(state is funkin.menus.PauseSubState))
+			return null;
+		var pause:funkin.menus.PauseSubState = cast state;
+		if (!@:privateAccess pause.__cancelDefault || !(pause.pauseScript is funkin.backend.scripting.HScript))
+			return null;
+		return (cast pause.pauseScript : funkin.backend.scripting.HScript).code;
 	}
 
 	static function layoutButtons(state:FlxState)
@@ -274,8 +290,8 @@ class PCInput
 		return result.slice(0, MAX_KEY_BUTTONS);
 	}
 
-	static inline function isScripted(state:FlxState):Bool
-		return (state is ModState) || (state is ModSubState);
+	static function isScripted(state:FlxState):Bool
+		return (state is ModState) || (state is ModSubState) || getPauseCode(state) != null;
 
 	static function getLaneKeys():Array<Array<FlxKey>>
 		return [Options.SOLO_NOTE_LEFT, Options.SOLO_NOTE_DOWN, Options.SOLO_NOTE_UP, Options.SOLO_NOTE_RIGHT];

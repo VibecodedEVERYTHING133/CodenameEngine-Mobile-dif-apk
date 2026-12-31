@@ -44,7 +44,7 @@ class StoragePermissionState extends FlxState
 		for (touch in FlxG.touches.list)
 			if (touch.justReleased && Math.abs(touch.screenY - (field.y + field.height / 2)) < field.height)
 				return true;
-		return false;
+		return FlxG.touches.list.length == 0 && FlxG.mouse.justReleased && Math.abs(FlxG.mouse.viewY - (field.y + field.height / 2)) < field.height;
 	}
 
 	override function update(elapsed:Float)
@@ -54,7 +54,7 @@ class StoragePermissionState extends FlxState
 		if (granted)
 		{
 			// The folder is chosen at startup, so the game has to be opened again
-			if (FlxG.touches.justReleased().length > 0)
+			if (FlxG.touches.justReleased().length > 0 || FlxG.mouse.justReleased)
 				Sys.exit(0);
 			return;
 		}
